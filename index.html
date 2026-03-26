@@ -1,0 +1,560 @@
+Cursor.io
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cursor.io</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap');
+
+        :root {
+            --xp-blue: #0058e6;
+            --xp-green: #3c813f;
+            --paper-bg: #fdfaf1;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background: #008080;
+
+            font-family: 'Tahoma', sans-serif;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            height: 100vh;
+        }
+
+        .window {
+            width: 95%; max-width: 1000px; height: 700px;
+            background: #ece9d8;
+            border: 3px solid var(--xp-blue);
+            border-top-left-radius: 8px; border-top-right-radius: 8px;
+            box-shadow: 2px 2px 20px rgba(0,0,0,0.7);
+            margin: auto; display: flex; flex-direction: column;
+            position: relative;
+        }
+
+        .title-bar {
+            background: linear-gradient(180deg, #0058e6 0%, #3a93ff 10%, #0058e6 100%);
+            padding: 4px 8px; display: flex; justify-content: space-between;
+
+            align-items: center; color: white; font-weight: bold;
+            text-shadow: 1px 1px 1px #000; height: 32px;
+        }
+
+        #game-container {
+            flex-grow: 1;
+            background-color: var(--paper-bg);
+            background-image: radial-gradient(#d4d4d4 1.5px, transparent 1.5px);
+            background-size: 30px( 30px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        .taskbar {
+            height: 35px;
+            background: linear-gradient(180deg, #245edb 0%, #3f8cf3 9%, #245edb 18%, #245edb 92%, #333 100%);
+            display: flex; align-items: center; padding: 0 10px; z-index: 100;
+
+        }
+
+        .start-btn {
+            background: linear-gradient(180deg, #3c813f 0%, #4da352 10%, #3c813f 100%);
+            color: white; font-style: italic; font-weight: bold;
+            padding: 2px 18px; border-radius: 0 12px 12px 0;
+            border: none; box-shadow: 2px 0 5px rgba(0,0,0,0.4);
+            height: 30px; cursor: pointer;
+        }
+
+        #ui-layer {
+            position: absolute; top: 15px; left: 15px;
+            pointer-events: none; font-family: 'Architects Daughter', cursive;
+            font-size: 1.1rem; color: #333; z-index: 10;
+        }
+
+        #sync-hint {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; border: 2px solid black; padding: 10px;
+
+            font-family: 'Architects Daughter', cursive;
+            display: none; z-index: 20; pointer-events: none;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.2);
+        }
+
+        #overlay-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9);
+            display: none; flex-direction: column;
+            justify-content: center; align-items: center;
+            font-family: 'Architects Daughter', cursive; z-index: 200;
+        }
+
+        .sketch-box {
+            border: 4px solid black; background: white; padding: 2rem; transform: rotate(-0.5deg);
+            max-width: 400px; text-align: center;
+        }
+        
+        #shop-menu {
+
+            position: absolute; bottom: 40px; left: 80px;
+            background: #ece9d8; border: 2px solid var(--xp-blue);
+            width: 240px; padding: 10px; display: none; z-index: 110;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .skin-btn {
+            width: 100%; text-align: left; padding: 6px; border: 1px solid #ccc;
+            background: #fff; cursor: pointer; font-size: 0.75rem; margin-bottom: 3px;
+            display: flex; justify-content: space-between;
+        }
+        .skin-btn:hover { background: #316ac5; color: white; }
+
+        #leaderboard-btn {
+            background: #316ac5; color: white; border: 1px solid #fff;
+            font-size: 0.7rem; padding: 2px 8px; margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+
+    <div class="window">
+        <div class="title-bar">
+            <div class="flex items-center gap-2">
+                <span style="font-size: 1.1rem;">🖍️</span>
+                <span>Cursor.io</span>
+            </div>
+            <div class="flex gap-1">
+                <button class="bg-blue-500 w-6 h-5 border border-white text-[10px] text-white">_</button>
+                <button class="bg-red-500 w-6 h-5 border border-white text-[10px] text-white" onclick="location.reload()">X</button>
+            </div>
+        </div>
+
+        <div id="game-container">
+            <div id="ui-layer">
+                <div>Level: <span id="lvl-display">1</span>/50</div>
+                <div>Coins: <span id="coin-display" class="text-yellow-600">0</span></div>
+                <div>Time: <span id="timer-display">0.0s</span></div>
+                <div id="alert-box" class="text-xs text-red-500 font-bold mt-1 h-4"></div>
+            </div>
+
+
+            <div id="sync-hint">Move mouse to red circle to sync!</div>
+
+            <div id="overlay-screen">
+                <div class="sketch-box" id="overlay-content">
+                    <!-- Dynamic content -->
+                </div>
+            </div>
+
+            <canvas id="gameCanvas"></canvas>
+        </div>
+    </div>
+
+    <div id="shop-menu">
+        <div class="font-bold border-b border-gray-400 mb-2 pb-1 text-xs uppercase">XP Skin Manager</div>
+        <div class="max-h-60 overflow-y-auto">
+            <button class="skin-btn" onclick="buySkin('Classic', 0)"><span>Standard</span> <span>FREE</span></button>
+            <button class="skin-btn" onclick="buySkin('Red Ink', 10)"><span>Red Ink</span> <span>10</span></button>
+            <button class="skin-btn" onclick="buySkin('Pencil Gray', 25)"><span>Pencil Gray</span> <span>25</span></button>
+            <button class="skin-btn" onclick="buySkin('Ghost', 50)"><span>Ghost Blue</span> <span>50</span></button>
+
+            <button class="skin-btn" onclick="buySkin('Gold', 100)"><span>Gold Leaf</span> <span>100</span></button>
+            <button class="skin-btn" onclick="buySkin('Rainbow', 200)"><span>Rainbow Loop</span> <span>200</span></button>
+        </div>
+    </div>
+
+    <div class="taskbar">
+        <button class="start-btn" onclick="location.reload()">start</button>
+        <button class="ml-2 bg-blue-100 px-3 py-1 text-xs border border-gray-400 hover:bg-white" onclick="toggleShop()">Skins</button>
+        <button id="leaderboard-btn" onclick="showLeaderboard()">🏆 Scores</button>
+        <div class="ml-4 text-white text-xs hidden md:block">Verification: <span id="referee-status" class="text-green-300">STABLE</span></div>
+        <div class="flex-grow"></div>
+        <div class="bg-blue-400 px-4 text-white text-xs h-full flex items-center" id="clock">12:00 PM</div>
+    </div>
+
+    <script>
+        // DOM Elements
+        let canvas, ctx, container, lvlDisplay, coinDisplay, timerDisplay, overlay, overlayContent, syncHint, alertBox, refereeStatus, progressBar;
+
+        // Audio
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSnd(f, t='sine', d=0.1, g=0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const o = audioCtx.createOscillator();
+            const gn = audioCtx.createGain();
+            o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+            gn.gain.setValueAtTime(g, audioCtx.currentTime);
+            gn.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d);
+            o.connect(gn); gn.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + d);
+        }
+
+        // Game State
+        let currentLevel = 1;
+        let totalCoins = 0;
+        let runStartTime = Date.now();
+        let p1 = { x: 50, y: 50, scale: 1.0, color: 'white', skinName: 'Classic' };
+        let mouseX = 50, mouseY = 50;
+        let gameTime = 0;
+
+        let isPaused = false;
+        let isSynced = false;
+        let particles = [];
+        let config = { walls: [], hazards: [], goal: {x:0, y:0}, coins: [], dynamicHazards: [] };
+
+        function generateMaze(cols, rows) {
+            const grid = Array(rows).fill().map(() => Array(cols).fill(true));
+            const stack = [{r:1, c:1}];
+            grid[1][1] = false;
+
+            while (stack.length > 0) {
+                const curr = stack[stack.length - 1];
+                const neighbors = [[0, 2], [0, -2], [2, 0], [-2, 0]].map(([dr, dc]) => ({r: curr.r + dr, c: curr.c + dc, dr, dc}))
+                    .filter(n => n.r > 0 && n.r < rows-1 && n.c > 0 && n.c < cols-1 && grid[n.r][n.c]);
+
+                if (neighbors.length > 0) {
+                    const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    grid[curr.r + next.dr/2][curr.c + next.dc/2] = false;
+                    grid[next.r][next.c] = false;
+
+                    stack.push(next);
+                } else stack.pop();
+            }
+            return grid;
+        }
+
+        function isPathPossible(maze, start, goal) {
+            const rows = maze.length; const cols = maze[0].length;
+            const queue = [start];
+            const visited = new Set([`${start.r},${start.c}`]);
+            while(queue.length > 0) {
+                const curr = queue.shift();
+                if(curr.r === goal.r && curr.c === goal.c) return true;
+                [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr, dc]) => {
+                    const nr = curr.r + dr, nc = curr.c + dc;
+                    if(nr >= 0 && nr < rows && nc >= 0 && nc < cols && !maze[nr][nc] && !visited.has(`${nr},${nc}`)) {
+                        visited.add(`${nr},${nc}`);
+                        queue.push({r: nr, c: nc});
+                    }
+
+                });
+            }
+            return false;
+        }
+
+        function getLevelConfig(lvl) {
+            if (alertBox) alertBox.innerText = "";
+            const cols = 15 + Math.floor(lvl / 5) * 2;
+            const rows = 11 + Math.floor(lvl / 5) * 2;
+            let maze, startPos, goalGrid;
+            
+            if (refereeStatus) {
+                refereeStatus.innerText = "VALIDATING...";
+                refereeStatus.className = "text-yellow-300";
+            }
+            
+            let attempts = 0;
+            while(attempts < 15) {
+                maze = generateMaze(cols, rows);
+
+                startPos = {r: 1, c: 1};
+                goalGrid = {r: rows-2, c: cols-2};
+                do {
+                    goalGrid.r = Math.floor(Math.random() * (rows-2)) + 1;
+                    goalGrid.c = Math.floor(Math.random() * (cols-2)) + 1;
+                } while(maze[goalGrid.r][goalGrid.c] || (goalGrid.c < 5 && goalGrid.r < 5));
+                
+                if(isPathPossible(maze, startPos, goalGrid)) break;
+                attempts++;
+            }
+            
+            if (refereeStatus) {
+                refereeStatus.innerText = "STABLE";
+                refereeStatus.className = "text-green-300";
+            }
+
+            const cellW = canvas.width / cols;
+            const cellH = canvas.height / rows;
+            const walls = [];
+
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) {
+                    if(maze[r][c]) walls.push({ x: c * cellW, y: r * cellH, w: cellW, h: cellH });
+                }
+            }
+
+            const coins = [];
+            const coinCount = 3 + Math.floor(lvl / 3);
+            for(let i=0; i<coinCount; i++) {
+                let cx, cy;
+                do { cx = Math.floor(Math.random()*(cols-2))+1; cy = Math.floor(Math.random()*(rows-2))+1; }
+                while(maze[cy][cx]);
+                coins.push({ x: cx*cellW+cellW/2, y: cy*cellH+cellH/2, active: true });
+            }
+
+            const hazards = [];
+            const dynamicHazards = [];
+            if(lvl >= 6) { 
+                for(let i=0; i<Math.min(lvl, 15); i++) {
+
+                    let hx, hy;
+                    do { hx = Math.random()*canvas.width; hy = Math.random()*canvas.height; } while(checkWallGlobal(hx, hy, walls));
+                    hazards.push({ type: 'spike', x: hx, y: hy, r: 8 });
+                }
+            }
+            if(lvl >= 11) dynamicHazards.push({ type:'mover', x: canvas.width/2, y: canvas.height/2, w: cellW, h: cellH, vx: 3 + (lvl/20) });
+            if(lvl >= 16) dynamicHazards.push({ type:'spinner', x: canvas.width/2, y: canvas.height/2, len: cellW*3, angle: 0, speed: 0.05 });
+
+            p1.x = cellW * 1.5; p1.y = cellH * 1.5;
+            isSynced = false;
+
+            return { 
+                walls, hazards, dynamicHazards, coins,
+                goal: { x: goalGrid.c * cellW + cellW/2, y: goalGrid.r * cellH + cellH/2, r: Math.min(cellW, cellH) * 0.45 },
+                startPos: { x: p1.x, y: p1.y }
+            };
+        }
+
+        function checkWallGlobal(x, y, wallList) {
+
+            for (let w of wallList) if (x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h) return true;
+            return false;
+        }
+
+        function checkWall(x, y) {
+            const size = 6;
+            for (let w of config.walls) if (x + size > w.x && x - size < w.x + w.w && y + size > w.y && y - size < w.y + w.h) return true;
+            return false;
+        }
+
+        function drawSketchRect(x, y, w, h) {
+            ctx.strokeStyle = "#444"; ctx.lineWidth = 1.3;
+            const j = () => (Math.random() - 0.5) * 3;
+            for(let i=0; i<2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(x + j(), y + j()); ctx.lineTo(x + w + j(), y + j());
+                ctx.lineTo(x + w + j(), y + h + j()); ctx.lineTo(x + j(), y + h + j());
+                ctx.closePath(); ctx.stroke();
+            }
+
+            ctx.fillStyle = "rgba(0,0,0,0.04)"; ctx.fillRect(x, y, w, h);
+        }
+
+        function spawnInk(x, y) {
+            const inkColor = p1.skinName === 'Rainbow' ? `hsl(${gameTime*100}, 70%, 50%)` : (p1.color === 'white' ? '#333' : p1.color);
+            for(let i=0; i<12; i++) {
+                particles.push({ x, y, vx: (Math.random()-0.5)*7, vy: (Math.random()-0.5)*7, life: 1.0, color: inkColor });
+            }
+        }
+
+        function buySkin(name, cost) {
+            if(totalCoins >= cost) {
+                totalCoins -= cost; 
+                if (coinDisplay) coinDisplay.innerText = totalCoins;
+                p1.skinName = name;
+                if(name === 'Red Ink') p1.color = '#dc2626';
+                else if(name === 'Pencil Gray') p1.color = '#4b5563';
+                else if(name === 'XP Silver') p1.color = '#94a3b8';
+                else if(name === 'Ghost') p1.color = '#3b82f6';
+
+                else if(name === 'Gold') p1.color = '#fbbf24';
+                else p1.color = 'white';
+                playSnd(880, 'sine', 0.1); toggleShop();
+            } else playSnd(120, 'sawtooth', 0.3);
+        }
+
+        function toggleShop() {
+            const menu = document.getElementById('shop-menu');
+            if (menu) menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function die() {
+            if(isPaused) return;
+            isPaused = true;
+            playSnd(150, 'sawtooth', 0.5);
+            if (overlayContent) overlayContent.innerHTML = `<h1 class="text-3xl font-bold text-red-600">INPUT CORRUPTION</h1><p>Returning to secure anchor point...</p>`;
+            if (overlay) overlay.style.display = 'flex';
+            setTimeout(() => {
+                if (overlay) overlay.style.display = 'none'; 
+
+                p1.x = config.startPos.x; p1.y = config.startPos.y;
+                isSynced = false; isPaused = false;
+            }, 900);
+        }
+
+        function showLeaderboard() {
+            const best = localStorage.getItem('cursor_best_time') || "N/A";
+            if (overlayContent) {
+                overlayContent.innerHTML = `<h1 class="text-2xl font-bold mb-4">🏆 XP RECORDS</h1>
+                    <div class="text-left bg-gray-100 p-4 mb-4 border border-dashed border-gray-400">
+                        <div class="flex justify-between"><span>All-Time Best:</span> <b>${best}s</b></div>
+                        <div class="flex justify-between mt-2"><span>Current Level:</span> <b>${currentLevel}</b></div>
+                    </div>
+                    <button class="bg-blue-600 text-white px-6 py-2" onclick="document.getElementById('overlay-screen').style.display='none'">Close</button>`;
+            }
+            if (overlay) overlay.style.display = 'flex';
+        }
+
+        function update() {
+
+            if(isPaused) return;
+            gameTime += 0.016;
+            if (timerDisplay) timerDisplay.innerText = ((Date.now() - runStartTime)/1000).toFixed(1) + "s";
+
+            if(!isSynced) {
+                container.style.cursor = 'default';
+                const distToStart = Math.sqrt((mouseX - p1.x)**2 + (mouseY - p1.y)**2);
+                if(distToStart < 30) { 
+                    isSynced = true; 
+                    if (syncHint) syncHint.style.display = 'none'; 
+                    playSnd(440, 'sine', 0.05); 
+                } else { 
+                    if (syncHint) syncHint.style.display = 'block'; 
+                    return; 
+                }
+            } else { container.style.cursor = 'none'; }
+
+            // Smooth Interpolated Movement
+            const dx = mouseX - p1.x, dy = mouseY - p1.y;
+
+            const moveDist = Math.sqrt(dx*dx + dy*dy);
+            const steps = Math.ceil(moveDist / 1.5);
+            for(let i=0; i<steps; i++) {
+                const sx = p1.x + (dx/steps), sy = p1.y + (dy/steps);
+                if(!checkWall(sx, p1.y)) p1.x = sx;
+                if(!checkWall(p1.x, sy)) p1.y = sy;
+            }
+
+            // Item Logic
+            config.coins.forEach(c => {
+                if(c.active && Math.sqrt((p1.x-c.x)**2 + (p1.y-c.y)**2) < 25) {
+                    c.active = false; totalCoins++; if (coinDisplay) coinDisplay.innerText = totalCoins; playSnd(1200, 'sine', 0.05, 0.03);
+                }
+            });
+
+            // Death Checks
+            config.hazards.forEach(h => { if(Math.sqrt((p1.x-h.x)**2 + (p1.y-h.y)**2) < h.r) die(); });
+            config.dynamicHazards.forEach(d => {
+                if(d.type === 'mover') {
+
+                    d.x += d.vx; if(d.x > canvas.width || d.x < 0) d.vx *= -1;
+                    if(p1.x > d.x && p1.x < d.x+d.w && p1.y > d.y && p1.y < d.y+d.h) die();
+                } else if(d.type === 'spinner') {
+                    d.angle += d.speed;
+                    const x2 = d.x + Math.cos(d.angle) * d.len, y2 = d.y + Math.sin(d.angle) * d.len;
+                    const ldist = Math.abs((y2-d.y)*p1.x - (x2-d.x)*p1.y + x2*d.y - y2*d.x) / d.len;
+                    if(ldist < 10 && p1.x > Math.min(d.x, x2)-10 && p1.x < Math.max(d.x, x2)+10) die();
+                }
+            });
+
+            // Goal Progression
+            if(Math.sqrt((p1.x-config.goal.x)**2 + (p1.y-config.goal.y)**2) < config.goal.r) {
+                if(currentLevel < 50) {
+                    currentLevel++; if (lvlDisplay) lvlDisplay.innerText = currentLevel;
+                    config = getLevelConfig(currentLevel);
+                    playSnd(600, 'sine', 0.1); playSnd(900, 'sine', 0.15);
+                } else {
+                    const finalTime = (Date.now() - runStartTime)/1000;
+                    localStorage.setItem('cursor_best_time', finalTime.toFixed(1));
+
+                    if (overlayContent) overlayContent.innerHTML = `<h1 class="text-4xl font-bold text-green-600">VICTORY</h1><p class="mb-4">All 50 layers optimized in ${finalTime.toFixed(1)}s.</p><button onclick="location.reload()" class="bg-green-600 text-white px-4 py-2">Restart</button>`;
+                    if (overlay) overlay.style.display = 'flex'; isPaused = true;
+                }
+            }
+            particles = particles.filter(p => { p.x += p.vx; p.y += p.vy; p.life -= 0.025; return p.life > 0; });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const pulse = Math.sin(gameTime * 7) * 7;
+            
+            ctx.beginPath(); ctx.arc(config.goal.x, config.goal.y, config.goal.r + pulse, 0, Math.PI*2);
+            ctx.fillStyle = "rgba(60, 129, 63, 0.2)"; ctx.fill();
+            ctx.strokeStyle = "#3c813f"; ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+
+            config.walls.forEach(w => drawSketchRect(w.x, w.y, w.w, w.h));
+
+            config.hazards.forEach(h => {
+                ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI*2); ctx.fill();
+
+                ctx.strokeStyle = "rgba(0,0,0,0.3)"; ctx.stroke();
+            });
+            config.dynamicHazards.forEach(d => {
+                ctx.fillStyle = "#e11d48";
+                if(d.type === 'mover') ctx.fillRect(d.x, d.y, d.w, d.h);
+                else if(d.type === 'spinner') { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.angle); ctx.fillRect(0, -4, d.len, 8); ctx.restore(); }
+            });
+
+            config.coins.forEach(c => {
+                if(c.active) {
+                    ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, Math.PI*2); ctx.fill();
+                    ctx.strokeStyle = "#a16207"; ctx.stroke(); ctx.fillStyle = "white"; ctx.font = "bold 9px Arial"; ctx.fillText("$", c.x-3, c.y+3.5);
+                }
+            });
+
+            particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI*2); ctx.fill(); });
+            ctx.globalAlpha = 1.0;
+
+            ctx.save(); ctx.translate(p1.x, p1.y);
+
+            const curColor = p1.skinName === 'Rainbow' ? `hsl(${gameTime*200}, 70%, 50%)` : p1.color;
+            ctx.fillStyle = curColor; ctx.strokeStyle = 'black'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,20); ctx.lineTo(5,15); ctx.lineTo(10,23);
+            ctx.lineTo(12,22); ctx.lineTo(7,14); ctx.lineTo(14,14); ctx.closePath();
+            ctx.fill(); ctx.stroke(); ctx.restore();
+
+            if(!isSynced) {
+                ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2; ctx.setLineDash([5,5]);
+                ctx.beginPath(); ctx.arc(p1.x, p1.y, 25, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+            }
+
+            requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        function resize() {
+            if (!canvas || !container) return;
+            canvas.width = container.offsetWidth; canvas.height = container.offsetHeight;
+            config = getLevelConfig(currentLevel);
+        }
+
+
+        window.onload = () => {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            container = document.getElementById('game-container');
+            lvlDisplay = document.getElementById('lvl-display');
+            coinDisplay = document.getElementById('coin-display');
+            timerDisplay = document.getElementById('timer-display');
+            overlay = document.getElementById('overlay-screen');
+            overlayContent = document.getElementById('overlay-content');
+            syncHint = document.getElementById('sync-hint');
+            alertBox = document.getElementById('alert-box');
+            refereeStatus = document.getElementById('referee-status');
+
+            container.addEventListener('mousemove', e => {
+                const rect = canvas.getBoundingClientRect();
+                mouseX = e.clientX - rect.left; mouseY = e.clientY - rect.top;
+            });
+
+            resize();
+
+            runStartTime = Date.now();
+            draw();
+            
+            window.addEventListener('resize', resize);
+            setInterval(() => { 
+                const clock = document.getElementById('clock');
+                if (clock) clock.innerText = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); 
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
+
+
